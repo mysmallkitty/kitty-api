@@ -1,5 +1,5 @@
 import asyncio
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 import uuid
 from fastapi import APIRouter, Depends, Request
@@ -82,7 +82,9 @@ async def presence_stream(
 
         finally:
             if current_user:
-                await User.filter(id=current_user.id).update(last_login_at=datetime.now())
+                await User.filter(id=current_user.id).update(
+                    last_login_at=datetime.now(timezone.utc)
+                )
                 print(f"User {current_user.id} logged out. DB updated.")
             else:
                 print(f"Guest {presence_id} disconnected.")

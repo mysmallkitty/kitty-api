@@ -8,7 +8,7 @@ class TimeUtil:
         if not last_login_at:
             return ""
 
-        now = datetime.now(timezone.utc) if last_login_at.tzinfo else datetime.now()
+        now = datetime.now(timezone.utc)
         delta = now - last_login_at
         seconds = int(delta.total_seconds())
 
