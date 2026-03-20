@@ -1,5 +1,6 @@
 from app.user.models import User
 
+
 class RolePermissionMixin:
     allowed_roles: list[str] = []
 

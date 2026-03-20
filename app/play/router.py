@@ -1,8 +1,9 @@
 from typing import Annotated
-from fastapi import APIRouter, Depends, WebSocket
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from app.play.websocket import verify_websocket_token, websocket_game_handler
 
+from fastapi import APIRouter, Depends, WebSocket
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+
+from app.play.websocket import verify_websocket_token, websocket_game_handler
 
 router = APIRouter(
     prefix="/api/v1",

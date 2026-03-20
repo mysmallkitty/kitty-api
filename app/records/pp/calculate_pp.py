@@ -1,10 +1,11 @@
 from __future__ import annotations
-from typing import TYPE_CHECKING
+
 import math
+from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from app.records.models import Record
     from app.maps.models import Map
+    from app.records.models import Record
 
 
 FLOOR_RATIO = 0.30  # 클리어 최소치 30%

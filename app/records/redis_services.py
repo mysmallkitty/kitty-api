@@ -4,10 +4,10 @@ import time
 from typing import Union
 
 import redis.asyncio as redis
-from settings import REDIS_URL
 
 from app.records.pp.total_pp import recompute_total_pp
 from app.user.models import User
+from settings import REDIS_URL
 
 
 class RankingService:
@@ -41,7 +41,7 @@ class RankingService:
     async def get_leaderboard_page(self, offset: int, limit: int):
         end = max(offset + limit - 1, 0)
         return await self.redis.zrevrange(self.key, offset, end, withscores=True)
-    
+
     async def get_ranks_batch(self, user_ids: list[int]) -> dict[int, int | None]:
         if not user_ids:
             return {}
@@ -97,11 +97,12 @@ class GlobalStatsService:
 
 global_stats_service = GlobalStatsService()
 
+
 class CCUService:
     def __init__(self, redis_url: str):
         self.redis = redis.from_url(redis_url, decode_responses=True)
         self.key = "global:online_users"
-        self.ttl = 30 
+        self.ttl = 30
         self._cleanup_task = None
 
     async def ping(self, identifier: Union[int, str]):
@@ -122,7 +123,8 @@ class CCUService:
 
         now = time.time()
         return {
-            uid for uid, score in zip(user_ids, scores) 
+            uid
+            for uid, score in zip(user_ids, scores)
             if score and score > (now - self.ttl)
         }
 
@@ -140,7 +142,7 @@ class CCUService:
             except (ValueError, IndexError):
                 continue
         return user_ids
-    
+
     async def _cleanup_loop(self):
         while True:
             cutoff = time.time() - self.ttl

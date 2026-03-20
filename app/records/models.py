@@ -33,4 +33,4 @@ class Record(Model):
 
     class Meta:
         unique_together = ("user", "map")
-        indexes = (("user","pp"),)
+        indexes = (("user", "pp"),)

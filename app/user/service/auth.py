@@ -1,6 +1,7 @@
 from typing import Optional
-from fastapi import HTTPException
+
 import httpx
+from fastapi import HTTPException
 
 from app.user.models import Roles, User
 
@@ -15,11 +16,14 @@ def _validate_profile_sprite(user: User, sprite: str) -> None:
         return
     if len(sprite) != 256:
         raise HTTPException(status_code=400, detail="Invalid profile sprite length.")
-    
-    allowed = PROFILE_ALPHABET_64 if user.role == Roles.SUPPORT.value else PROFILE_ALPHABET_32
+
+    allowed = (
+        PROFILE_ALPHABET_64 if user.role == Roles.SUPPORT.value else PROFILE_ALPHABET_32
+    )
     for ch in sprite:
         if ch not in allowed:
             raise HTTPException(status_code=400, detail="Invalid profile sprite data.")
+
 
 def _validate_player_sprite(user: User, sprite: str) -> None:
     if sprite is None:
@@ -57,7 +61,7 @@ async def update_user(user: User, update_dict: dict) -> User:
         user.set_password(update_dict.pop("password"))
 
     if "profile_sprite" in update_dict:
-        _validate_profile_sprite(user,update_dict.get("profile_sprite"))
+        _validate_profile_sprite(user, update_dict.get("profile_sprite"))
 
     if "player_sprite" in update_dict:
         _validate_player_sprite(user, update_dict.get("player_sprite"))
@@ -69,8 +73,9 @@ async def update_user(user: User, update_dict: dict) -> User:
     return user
 
 
-import httpx
 from typing import Optional
+
+import httpx
 
 
 async def get_client_country(ip: str) -> Optional[str]:

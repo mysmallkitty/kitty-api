@@ -3,11 +3,13 @@ from typing import List, Optional
 
 from pydantic import AliasPath, BaseModel, Field, HttpUrl, field_validator
 
+
 class RecordPost(BaseModel):
     model_config = {"from_attributes": True}
     deaths: int = Field(ge=0)
     attempts: int = Field(ge=0)
     clear_time: int
+
 
 class UserLeaderboardSchema(BaseModel):
     model_config = {"from_attributes": True}

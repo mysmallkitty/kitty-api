@@ -3,39 +3,33 @@ import shutil
 from hashlib import sha256
 from typing import Optional
 from urllib.parse import quote
-from tortoise.transactions import in_transaction
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Header, Request
+from fastapi import (APIRouter, Depends, File, Form, Header, HTTPException,
+                     Request, UploadFile)
 from fastapi.responses import FileResponse
 from tortoise.exceptions import IntegrityError
 from tortoise.expressions import F
+from tortoise.transactions import in_transaction
 
 import app.maps.services as service
-from app.maps.dependencies import (
-    get_valid_map,
-    get_valid_map_with_creator,
-)
-from app.maps.models import Map
-from app.maps.schemas import (
-    MapDetailSchema,
-    MapListResponse,
-    MapListSchema,
-    MapUpdateSchema,
-    MapCreateSchema,
-    MapLeaderboardSchema,
-    MapFilterSchema,
-)
-from app.records.models import Record, Stat
 import settings
-from app.user.models import User
-from app.user.service.token import get_current_user, decode_token, get_optional_user
+from app.maps.dependencies import get_valid_map, get_valid_map_with_creator
+from app.maps.models import Map
+from app.maps.schemas import (MapCreateSchema, MapDetailSchema,
+                              MapFilterSchema, MapLeaderboardSchema,
+                              MapListResponse, MapListSchema, MapUpdateSchema)
 from app.maps.services import get_filtered_maps_service
+from app.records.models import Record, Stat
+from app.user.models import User
+from app.user.service.token import (decode_token, get_current_user,
+                                    get_optional_user)
 
 router = APIRouter(
     prefix="/api/v1/maps",
     tags=["maps"],
     responses={404: {"description": "Not found"}},
 )
+
 
 def _ensure_storage_dirs() -> None:
     os.makedirs(os.path.join(settings.storage_path, "maps"), exist_ok=True)
@@ -67,6 +61,7 @@ async def get_maps(
     user: Optional[User] = Depends(get_optional_user),
 ):
     return await get_filtered_maps_service(params, user)
+
 
 @router.post("/", response_model=MapDetailSchema)
 async def create_map(
@@ -128,7 +123,11 @@ async def get_map_detail(
         map_obj.user_deaths = stat.deaths if stat else 0
         map_obj.is_loved = stat.is_loved if stat else False
         map_obj.best_time = best_time_record.clear_time if best_time_record else None
-        map_obj.pp = float(best_pp_record.pp) if best_pp_record and best_pp_record.pp is not None else 0.0
+        map_obj.pp = (
+            float(best_pp_record.pp)
+            if best_pp_record and best_pp_record.pp is not None
+            else 0.0
+        )
     return map_obj
 
 

@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from typing import List, Optional
 
-from fastapi import Depends, HTTPException, Header, status, Request
+from fastapi import Depends, Header, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
 from pydantic import BaseModel
@@ -94,11 +94,11 @@ async def get_current_user(token: str = Depends(oauth2_scheme)) -> User:
 async def get_optional_user(authorization: str | None = Header(None)) -> User | None:
     if not authorization:
         return None
-    if not authorization.lower().startswith('bearer '):
+    if not authorization.lower().startswith("bearer "):
         return None
-    token = authorization.split(' ', 1)[1]
+    token = authorization.split(" ", 1)[1]
     try:
-        token_config = decode_token(token, expected_type='access')
+        token_config = decode_token(token, expected_type="access")
     except Exception:
         return None
     return await User.get_or_none(id=token_config.id)

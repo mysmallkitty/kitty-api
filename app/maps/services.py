@@ -1,10 +1,14 @@
 ﻿from typing import Optional
-from app.maps.schemas import MapFilterSchema
-from app.maps.models import Map
-from app.user.models import User
-from app.records.models import Stat, Record
 
-async def get_filtered_maps_service(params: MapFilterSchema, user: Optional[User] = None):
+from app.maps.models import Map
+from app.maps.schemas import MapFilterSchema
+from app.records.models import Record, Stat
+from app.user.models import User
+
+
+async def get_filtered_maps_service(
+    params: MapFilterSchema, user: Optional[User] = None
+):
     query = (
         Map.all()
         .select_related("creator")
@@ -35,7 +39,7 @@ async def get_filtered_maps_service(params: MapFilterSchema, user: Optional[User
     if params.loved_only:
         if not user:
             return {"total": 0, "items": []}
-        
+
         query = query.filter(
             stats__user_id=user.id,
             stats__is_loved=True,
@@ -56,9 +60,11 @@ async def get_filtered_maps_service(params: MapFilterSchema, user: Optional[User
         "rating": "-rating",
     }
 
-    items = await query.order_by(
-        sort_map.get(params.sort, "-id")
-    ).offset(params.offset).limit(params.size)
+    items = (
+        await query.order_by(sort_map.get(params.sort, "-id"))
+        .offset(params.offset)
+        .limit(params.size)
+    )
 
     if user and items:
         map_ids = [item.id for item in items]

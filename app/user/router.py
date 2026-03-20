@@ -1,37 +1,26 @@
-import asyncio
 from typing import Optional
-import uuid
-from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response
-from fastapi.security import OAuth2PasswordRequestForm
-from datetime import datetime
 
-from sse_starlette import EventSourceResponse
-from app.maps.router import get_optional_user
-from app.records.redis_services import ccu_service, ranking_service
-import httpx
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.security import OAuth2PasswordRequestForm
 from tortoise.exceptions import DoesNotExist, IntegrityError
-from app.maps.dependencies import get_valid_map
-from app.records.models import Record, Stat
-from app.records.schemas import UserRecordListResponse
-from app.user.service.user import get_filtered_users_service
-import settings
-from app.maps.models import Map
 from tortoise.expressions import Q
 from tortoise.transactions import in_transaction
-from app.user.models import FriendRequest, FriendRequestStatus, Friendship, User
+
+import settings
+from app.records.models import Record
+from app.records.redis_services import ccu_service, ranking_service
+from app.records.schemas import UserRecordListResponse
+from app.user.models import (FriendRequest, FriendRequestStatus, Friendship,
+                             User)
 from app.user.schemas.token import TokenRefreshRequest, TokenResponse
-from app.user.schemas.user import UserFilterSchema, UserListResponse, UserMe, UserOut, UserRegisterSchema, UserUpdateSchema
-from app.user.service.auth import (
-    get_client_country,
-    update_user,
-    validate_username_unique,
-)
-from app.user.service.token import (
-    create_access_token,
-    create_refresh_token,
-    decode_token,
-    get_current_user,
-)
+from app.user.schemas.user import (UserFilterSchema, UserListResponse, UserMe,
+                                   UserOut, UserRegisterSchema,
+                                   UserUpdateSchema)
+from app.user.service.auth import (get_client_country, update_user,
+                                   validate_username_unique)
+from app.user.service.token import (create_access_token, create_refresh_token,
+                                    decode_token, get_current_user, get_optional_user)
+from app.user.service.user import get_filtered_users_service
 from utils import TimeUtil, generate_svg_sprite
 
 router = APIRouter(
@@ -164,9 +153,12 @@ async def get_online_users(limit: int = 20, offset: int = 0):
 
     return {"total": total, "items": items}
 
+
 # 친구 요청
 @router.post("/friends/request/{target_id}")
-async def send_friend_request(target_id: int, current_user: User = Depends(get_current_user)):
+async def send_friend_request(
+    target_id: int, current_user: User = Depends(get_current_user)
+):
     if target_id == current_user.id:
         raise HTTPException(status_code=400, detail="can't friend yourself.")
 
@@ -174,13 +166,14 @@ async def send_friend_request(target_id: int, current_user: User = Depends(get_c
         raise HTTPException(status_code=400, detail="already friends.")
 
     existing_request = await FriendRequest.get_or_none(
-        from_user=current_user,
-        to_user_id=target_id
+        from_user=current_user, to_user_id=target_id
     )
 
     if existing_request:
         if existing_request.status == FriendRequestStatus.PENDING:
-            raise HTTPException(status_code=400, detail="already sent a friend request.")
+            raise HTTPException(
+                status_code=400, detail="already sent a friend request."
+            )
         else:
             existing_request.status = FriendRequestStatus.PENDING
             await existing_request.save()
@@ -189,11 +182,14 @@ async def send_friend_request(target_id: int, current_user: User = Depends(get_c
     await FriendRequest.create(from_user=current_user, to_user_id=target_id)
     return {"detail": "Friend request sent successfully."}
 
+
 # 친구 수락
 @router.post("/friends/accept/{request_id}")
-async def accept_friend_request(request_id: int, current_user: User = Depends(get_current_user)):
+async def accept_friend_request(
+    request_id: int, current_user: User = Depends(get_current_user)
+):
     request = await FriendRequest.get_or_none(id=request_id, to_user=current_user)
-    
+
     if not request or request.status != FriendRequestStatus.PENDING:
         raise HTTPException(status_code=404, detail="not valid request.")
 
@@ -201,32 +197,36 @@ async def accept_friend_request(request_id: int, current_user: User = Depends(ge
         request.status = FriendRequestStatus.ACCEPTED
         await request.save()
 
-        await Friendship.get_or_create(user_id=request.from_user_id, friend_id=request.to_user_id)
-        await Friendship.get_or_create(user_id=request.to_user_id, friend_id=request.from_user_id)
+        await Friendship.get_or_create(
+            user_id=request.from_user_id, friend_id=request.to_user_id
+        )
+        await Friendship.get_or_create(
+            user_id=request.to_user_id, friend_id=request.from_user_id
+        )
 
     return {"accept friend request successfully."}
+
 
 # 친구 거절
 @router.post("/friends/reject/{request_id}")
 async def reject_friend_request(
-    request_id: int, 
-    current_user: User = Depends(get_current_user)
+    request_id: int, current_user: User = Depends(get_current_user)
 ):
     request = await FriendRequest.get_or_none(id=request_id, to_user=current_user)
-    
+
     if not request:
         raise HTTPException(
-            status_code=404, 
-            detail={"code": "NOT_FOUND", "message": "Friend request not found."}
+            status_code=404,
+            detail={"code": "NOT_FOUND", "message": "Friend request not found."},
         )
 
     if request.status != FriendRequestStatus.PENDING:
         raise HTTPException(
-            status_code=400, 
+            status_code=400,
             detail={
-                "code": "ALREADY_PROCESSED", 
-                "message": f"This request is already {request.status}."
-            }
+                "code": "ALREADY_PROCESSED",
+                "message": f"This request is already {request.status}.",
+            },
         )
 
     request.status = FriendRequestStatus.REJECTED
@@ -234,42 +234,52 @@ async def reject_friend_request(
 
     return "Friend request has been rejected."
 
+
 # 친구 요청 목록
 @router.get("/friends/requests")
 async def get_friend_requests(current_user: User = Depends(get_current_user)):
-    requests = await FriendRequest.filter(
-        to_user=current_user,
-        status=FriendRequestStatus.PENDING
-    ).prefetch_related("from_user").order_by("-created_at")
+    requests = (
+        await FriendRequest.filter(
+            to_user=current_user, status=FriendRequestStatus.PENDING
+        )
+        .prefetch_related("from_user")
+        .order_by("-created_at")
+    )
 
     results = []
     for req in requests:
-        results.append({
-            "request_id": req.id,
-            "from_user_id": req.from_user.id,
-            "username": req.from_user.username,
-            "profile_sprite": req.from_user.profile_sprite,
-            "level": req.from_user.level,
-            "country": req.from_user.country,
-            "created_at": req.created_at.isoformat()
-        })
+        results.append(
+            {
+                "request_id": req.id,
+                "from_user_id": req.from_user.id,
+                "username": req.from_user.username,
+                "profile_sprite": req.from_user.profile_sprite,
+                "level": req.from_user.level,
+                "country": req.from_user.country,
+                "created_at": req.created_at.isoformat(),
+            }
+        )
 
     return results
+
 
 # 친구 삭제
 @router.delete("/friends/{friend_id}")
 async def unfriend(friend_id: int, current_user: User = Depends(get_current_user)):
     deleted_count = await Friendship.filter(
-        (Q(user=current_user, friend_id=friend_id) | Q(user_id=friend_id, friend=current_user))
+        (
+            Q(user=current_user, friend_id=friend_id)
+            | Q(user_id=friend_id, friend=current_user)
+        )
     ).delete()
 
     if deleted_count == 0:
         raise HTTPException(
-            status_code=404, 
-            detail="You are not friends with this user."
+            status_code=404, detail="You are not friends with this user."
         )
 
     return {"Unfriended successfully."}
+
 
 # 친구 목록
 @router.get("/friends")
@@ -286,17 +296,22 @@ async def get_my_friend_list(current_user: User = Depends(get_current_user)):
 
     for f in friendships:
         friend = f.friend
-        
-        results.append({
-            "id": friend.id,
-            "username": friend.username,
-            "profile_sprite": friend.profile_sprite,
-            "is_online": friend.id in online_set,
-            "rank": rank_map.get(friend.id, "Unranked"),
-            "last_active_display": TimeUtil.format_last_active(friend.last_login_at)
-        })
 
-    return results 
+        results.append(
+            {
+                "id": friend.id,
+                "username": friend.username,
+                "profile_sprite": friend.profile_sprite,
+                "is_online": friend.id in online_set,
+                "rank": rank_map.get(friend.id, "Unranked"),
+                "last_active_display": TimeUtil.format_last_active(
+                    friend.last_login_at
+                ),
+            }
+        )
+
+    return results
+
 
 # 사용자 프로필 조회
 @router.get("/{user_id}", response_model=UserOut)

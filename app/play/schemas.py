@@ -1,4 +1,5 @@
 from typing import Literal, Optional
+
 from pydantic import BaseModel
 
 
@@ -26,6 +27,7 @@ class ClearSuccess(WebSocketResponse):
     rank: int
     rank_diff: int
 
+
 class ErrorResponse(WebSocketResponse):
     type: Literal["error"] = "error"
     message: str
@@ -37,7 +39,7 @@ class ClearAck(WebSocketResponse):
     deaths: int
     pp: float
     rank: int
-    rank_diff : int
+    rank_diff: int
     time_diff: Optional[int]
 
 
@@ -57,6 +59,7 @@ class PositionMessage(BaseModel):
 class DeathMessage(BaseModel):
     type: Literal["death"]
     dir: float | None = None
+
 
 class ClearMessage(BaseModel):
     type: Literal["clear"]
@@ -83,6 +86,7 @@ class GhostPositionMessage(BaseModel):
 
 class GameClearRequest(BaseModel):
     session_id: str
+
 
 class UserEndSessionMessage(BaseModel):
     type: str = "UserEndSession"

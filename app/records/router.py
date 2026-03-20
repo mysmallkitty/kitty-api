@@ -1,13 +1,16 @@
 import asyncio
+import uuid
 from datetime import datetime, timezone
 from typing import Optional
-import uuid
+
 from fastapi import APIRouter, Depends, Request
 from sse_starlette import EventSourceResponse
+
 from app.play.router import get_current_user
+from app.records.redis_services import (ccu_service, global_stats_service,
+                                        ranking_service)
 from app.records.schemas import UserLeaderboardSchema
 from app.user.models import User
-from app.records.redis_services import global_stats_service, ccu_service, ranking_service
 from app.user.service.token import get_optional_user
 
 router = APIRouter(
@@ -52,16 +55,17 @@ async def get_today_cat_deaths():
         "recent_24h_deaths": count,
     }
 
+
 # 동시 접속자 반환
 @router.get("/ccu")
 async def get_ccu():
     return await ccu_service.get_ccu()
 
+
 # 유저 접속
 @router.get("/presence/stream")
 async def presence_stream(
-    request: Request, 
-    current_user: Optional[User] = Depends(get_optional_user) 
+    request: Request, current_user: Optional[User] = Depends(get_optional_user)
 ):
     if current_user:
         presence_id = f"user:{current_user.id}"

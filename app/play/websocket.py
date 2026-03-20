@@ -1,17 +1,19 @@
 import time
-from typing import Dict
 from collections import defaultdict
-from fastapi import WebSocket, WebSocketDisconnect, HTTPException
+from typing import Dict
+
+from fastapi import HTTPException, WebSocket, WebSocketDisconnect
 from jose import JWTError
 from tortoise.expressions import F
 from tortoise.transactions import in_transaction
-from app.records.redis_services import global_stats_service
+
 from app.maps.models import Map
+from app.play.manager import manager
+from app.play.schemas import ErrorResponse, SessionStarted
 from app.records.models import Stat
+from app.records.redis_services import global_stats_service
 from app.user.models import User
 from app.user.service.token import decode_token
-from app.play.manager import manager
-from app.play.schemas import SessionStarted, ErrorResponse
 
 
 async def verify_websocket_token(token: str):
@@ -31,7 +33,7 @@ async def handle_session_end(session_id: str):
     session = manager.get_session(session_id)
     if not session or (session.deaths == 0 and not session.is_cleared):
         return
-    
+
     await global_stats_service.record_deaths(session.deaths)
 
     async with in_transaction():
@@ -87,7 +89,9 @@ async def websocket_game_handler(websocket: WebSocket, map_id: int, token: str):
             await User.filter(id=user.id).update(total_attempts=F("total_attempts") + 1)
 
         # 시작 확인 전송
-        await websocket.send_json(SessionStarted(session_id=session_id, map_id=map_id).model_dump())
+        await websocket.send_json(
+            SessionStarted(session_id=session_id, map_id=map_id).model_dump()
+        )
 
         # 메시지 수신 루프
         while True:

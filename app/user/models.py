@@ -19,8 +19,8 @@ class Roles(str, Enum):
     ADMIN = "admin"  # Administrator (어드민)
     MOD = "mod"  # Moderator (운영자)
     RM = "rm"  # Ranked Manager (맵 랭크하는사람)
-    LV = "lv" # Level Validator (맵 레벨 정하는사람 예: 랭커들, 겜잘알들, 운영자jot목팸들)
-    SUPPORT = "sup"  # Supporter (후원자)  
+    LV = "lv"  # Level Validator (맵 레벨 정하는사람 예: 랭커들, 겜잘알들, 운영자jot목팸들)
+    SUPPORT = "sup"  # Supporter (후원자)
     USER = "user"  # Regular User (일반 유저)
 
 
@@ -65,7 +65,7 @@ class User(Model):
 
     async def friend_count(self) -> int:
         return await Friendship.filter(user=self).count()
-    
+
     def can_ban_user(self) -> bool:
         if self.role in [Roles.ADMIN.value, Roles.MOD.value]:
             return True
@@ -75,10 +75,16 @@ class User(Model):
         if self.role in [Roles.ADMIN.value, Roles.MOD.value, Roles.RM.value]:
             return True
         return False
-    
+
     def can_rate_map(self) -> bool:
-        if self.role in [Roles.ADMIN.value, Roles.MOD.value, Roles.LV.value, Roles.RM.value]:
+        if self.role in [
+            Roles.ADMIN.value,
+            Roles.MOD.value,
+            Roles.LV.value,
+            Roles.RM.value,
+        ]:
             return True
+
 
 class Friendship(Model):
     id = fields.IntField(pk=True)
@@ -96,12 +102,15 @@ class FriendRequestStatus(str, Enum):
     ACCEPTED = "accepted"
     REJECTED = "rejected"
 
+
 class FriendRequest(Model):
     id = fields.IntField(pk=True)
     from_user = fields.ForeignKeyField("models.User", related_name="sent_requests")
     to_user = fields.ForeignKeyField("models.User", related_name="received_requests")
 
-    status = fields.CharEnumField(FriendRequestStatus, default=FriendRequestStatus.PENDING)
+    status = fields.CharEnumField(
+        FriendRequestStatus, default=FriendRequestStatus.PENDING
+    )
 
     created_at = fields.DatetimeField(auto_now_add=True)
     updated_at = fields.DatetimeField(auto_now=True)

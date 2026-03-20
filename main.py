@@ -1,17 +1,19 @@
 import os
 import sys
+
 import uvicorn
 from fastapi import FastAPI, Request
-from tortoise import Tortoise
 from fastapi.middleware.cors import CORSMiddleware
+from tortoise import Tortoise
+
 import settings
+from app.admin import admin
+from app.admin.app import admin_app
 from app.maps.router import router as maps_router
+from app.play.router import router as play_router
+from app.records.redis_services import ccu_service, ranking_service
 from app.records.router import router as records_router
 from app.user.router import router as user_router
-from app.play.router import router as play_router
-from app.admin.app import admin_app
-from app.records.redis_services import ranking_service, ccu_service
-from app.admin import admin
 
 FIX_RANK_FLAG = "--fix_rank"
 FIX_RANK_ON_STARTUP = False

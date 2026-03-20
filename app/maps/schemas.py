@@ -20,6 +20,7 @@ class MapListSchema(BaseModel):
     is_loved: bool = False
     pp: float = Field(0.0, ge=0.0)
 
+
 class MapListResponse(BaseModel):
     total: int
     items: list[MapListSchema]
@@ -57,7 +58,9 @@ class LeaderboardEntrySchema(BaseModel):
     rank: int = 0
     user_id: int = Field(validation_alias=AliasPath("user", "id"))
     username: str = Field(validation_alias=AliasPath("user", "username"))
-    profile_sprite: Optional[str] = Field(None, validation_alias=AliasPath("user", "profile_sprite"))
+    profile_sprite: Optional[str] = Field(
+        None, validation_alias=AliasPath("user", "profile_sprite")
+    )
     deaths: int = Field(ge=0)
     pp: float = Field(ge=0.0)
     clear_time: int
@@ -83,7 +86,9 @@ class MapLeaderboardSchema(BaseModel):
                 "rank": i,
                 "user_id": user_id,
                 "username": username,
-                "profile_sprite": r.user.profile_sprite if getattr(r, "user", None) else None,
+                "profile_sprite": (
+                    r.user.profile_sprite if getattr(r, "user", None) else None
+                ),
                 "deaths": r.deaths,
                 "pp": r.pp,
                 "clear_time": r.clear_time,
@@ -95,6 +100,7 @@ class MapLeaderboardSchema(BaseModel):
         map_obj.leaderboard = leaderboard_data
 
         return cls.model_validate(map_obj)
+
 
 class MapFilterSchema(BaseModel):
     title: Optional[str] = None

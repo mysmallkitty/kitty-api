@@ -1,5 +1,5 @@
-﻿import time
-import logging
+﻿import logging
+import time
 from collections import defaultdict
 from typing import Dict, Set
 
@@ -8,21 +8,14 @@ from pydantic import ValidationError
 from tortoise.expressions import F
 from tortoise.transactions import in_transaction
 
-from app.play.schemas import (
-    DeathAck,
-    PositionMessage,
-    DeathMessage,
-    ClearMessage,
-    ChatMessage,
-    GhostPositionMessage,
-    ChatBroadcast,
-    ClearAck,
-)
+from app.maps.models import Map
+from app.play.schemas import (ChatBroadcast, ChatMessage, ClearAck,
+                              ClearMessage, DeathAck, DeathMessage,
+                              GhostPositionMessage, PositionMessage)
 from app.records.models import Record, Stat
 from app.records.pp.calculate_pp import calculate_pp
-from app.records.services import pp_service, clear_service
 from app.records.redis_services import ranking_service
-from app.maps.models import Map
+from app.records.services import clear_service, pp_service
 from app.user.models import User
 
 logger = logging.getLogger(__name__)
@@ -65,7 +58,9 @@ class GameWebSocketManager:
             return
         await handler(websocket, session_id, data)
 
-    async def connect(self, websocket: WebSocket, session_id: str, map_id: int, user_id: int):
+    async def connect(
+        self, websocket: WebSocket, session_id: str, map_id: int, user_id: int
+    ):
         self.active_sessions[session_id] = GameSession(map_id, user_id)
         self.active_websockets[session_id] = websocket
         self.map_sessions[map_id].add(session_id)
@@ -75,8 +70,10 @@ class GameWebSocketManager:
         session = self.get_session(session_id)
         if not session:
             return
-        
-        await self.broadcast(session_id, {"type": "peer_left", "user_id": session.user_id})
+
+        await self.broadcast(
+            session_id, {"type": "peer_left", "user_id": session.user_id}
+        )
         map_id = session.map_id
         if map_id in self.map_sessions:
             self.map_sessions[map_id].discard(session_id)
@@ -143,7 +140,10 @@ async def handle_death(websocket: WebSocket, session_id: str, data: dict):
     if data.get("dir") is not None:
         session.last_dir = data.get("dir")
     await websocket.send_json(DeathAck(total_deaths=session.deaths).model_dump())
-    await manager.broadcast(session_id, {"type": "death", "player_id": session.user_id, "dir": session.last_dir})
+    await manager.broadcast(
+        session_id,
+        {"type": "death", "player_id": session.user_id, "dir": session.last_dir},
+    )
 
 
 @manager.handler("chat")
@@ -163,7 +163,6 @@ async def handle_chat(websocket: WebSocket, session_id: str, data: dict):
     await manager.broadcast(session_id, broadcast.model_dump())
 
 
-
 @manager.handler("clear")
 async def handle_clear(websocket: WebSocket, session_id: str, data: dict):
     try:
@@ -174,10 +173,12 @@ async def handle_clear(websocket: WebSocket, session_id: str, data: dict):
     session = manager.get_session(session_id)
     if not session or session.is_cleared:
         return
-    
+
     rank_before = await ranking_service.get_rank(session.user_id)
 
-    old_record = await Record.get_or_none(user_id=session.user_id, map_id=session.map_id)
+    old_record = await Record.get_or_none(
+        user_id=session.user_id, map_id=session.map_id
+    )
     old_best_time = old_record.clear_time if old_record else None
 
     clear_time = int(data.get("clear_time", 0))
@@ -189,7 +190,9 @@ async def handle_clear(websocket: WebSocket, session_id: str, data: dict):
     current_pp = pp_service.calculate_pp_for_clear(map_obj, record_deaths, clear_time)
 
     async with in_transaction():
-        stat, created = await Stat.get_or_create(user_id=session.user_id, map_id=session.map_id)
+        stat, created = await Stat.get_or_create(
+            user_id=session.user_id, map_id=session.map_id
+        )
         if not stat.is_cleared:
             stat.is_cleared = True
             await clear_service.increment_global_clears(session.user_id, session.map_id)
@@ -200,12 +203,16 @@ async def handle_clear(websocket: WebSocket, session_id: str, data: dict):
             map_id=session.map_id,
             clear_time=clear_time,
             deaths=record_deaths,
-            current_pp=current_pp
+            current_pp=current_pp,
         )
 
     rank_after = await ranking_service.get_rank(session.user_id)
 
-    rank_diff = (rank_before - rank_after) if (rank_before is not None and rank_after is not None) else 0
+    rank_diff = (
+        (rank_before - rank_after)
+        if (rank_before is not None and rank_after is not None)
+        else 0
+    )
     time_diff = (old_best_time - clear_time) if old_best_time is not None else None
 
     await websocket.send_json(
@@ -215,6 +222,6 @@ async def handle_clear(websocket: WebSocket, session_id: str, data: dict):
             pp=current_pp,
             rank=rank_after or 0,
             rank_diff=rank_diff,
-            time_diff=time_diff
+            time_diff=time_diff,
         ).model_dump()
     )
