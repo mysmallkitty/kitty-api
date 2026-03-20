@@ -6,7 +6,7 @@ from app.records.models import Record, Stat
 
 class MapInline(TortoiseInlineModelAdmin):
     model = Map
-    list_display = ("id", "title", "difficulty", "created_at")
+    list_display = ("id", "title", "rating", "created_at")
     list_display_links = ("title",)
     extra = 0
     fk_name = "creator"
