@@ -156,7 +156,7 @@ class MapAdmin(RolePermissionMixin, TortoiseModelAdmin):
             "fields": ["title", "detail", "creator", "rating", "death_meter"] 
         }),
         ("Status & Files", {
-            "fields": ["is_ranked", "map_url", "preview_url", "hash"]  
+            "fields": ["is_ranked", "hash"]  
         }),
         ("Stats", {
             "fields": ["total_clears", "total_attempts", "total_deaths", "loved_count"], 
