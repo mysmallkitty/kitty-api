@@ -28,7 +28,7 @@ from app.maps.schemas import (
 from app.records.models import Record, Stat
 import settings
 from app.user.models import User
-from app.user.service.token import get_current_user, decode_token, get_optional_user_from_token
+from app.user.service.token import get_current_user, decode_token, get_optional_user
 from app.maps.services import get_filtered_maps_service
 
 router = APIRouter(
@@ -36,19 +36,6 @@ router = APIRouter(
     tags=["maps"],
     responses={404: {"description": "Not found"}},
 )
-
-
-async def get_optional_user(authorization: str | None = Header(None)) -> User | None:
-    if not authorization:
-        return None
-    if not authorization.lower().startswith('bearer '):
-        return None
-    token = authorization.split(' ', 1)[1]
-    try:
-        token_config = decode_token(token, expected_type='access')
-    except Exception:
-        return None
-    return await User.get_or_none(id=token_config.id)
 
 def _ensure_storage_dirs() -> None:
     os.makedirs(os.path.join(settings.storage_path, "maps"), exist_ok=True)
@@ -77,7 +64,7 @@ def _save_upload_file(upload: UploadFile, path: str) -> bytes:
 @router.get("/", response_model=MapListResponse)
 async def get_maps(
     params: MapFilterSchema = Depends(),
-    user: Optional[User] = Depends(get_optional_user_from_token),
+    user: Optional[User] = Depends(get_optional_user),
 ):
     return await get_filtered_maps_service(params, user)
 

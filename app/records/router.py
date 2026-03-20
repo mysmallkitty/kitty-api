@@ -4,11 +4,11 @@ from typing import Optional
 import uuid
 from fastapi import APIRouter, Depends, Request
 from sse_starlette import EventSourceResponse
-from app.maps.router import get_optional_user
 from app.play.router import get_current_user
 from app.records.schemas import UserLeaderboardSchema
 from app.user.models import User
 from app.records.redis_services import global_stats_service, ccu_service, ranking_service
+from app.user.service.token import get_optional_user
 
 router = APIRouter(
     prefix="/api/v1/records",

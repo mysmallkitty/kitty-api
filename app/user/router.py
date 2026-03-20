@@ -31,7 +31,6 @@ from app.user.service.token import (
     create_refresh_token,
     decode_token,
     get_current_user,
-    get_optional_user_from_token,
 )
 from utils import TimeUtil, generate_svg_sprite
 
@@ -112,7 +111,7 @@ async def update_user_profile(
 @router.get("", response_model=UserListResponse, include_in_schema=False)
 async def get_users_no_slash(
     params: UserFilterSchema = Depends(),
-    user: Optional[User] = Depends(get_optional_user_from_token),
+    user: Optional[User] = Depends(get_optional_user),
 ):
     return await get_filtered_users_service(params, user)
 
@@ -120,7 +119,7 @@ async def get_users_no_slash(
 @router.get("/", response_model=UserListResponse)
 async def get_users(
     params: UserFilterSchema = Depends(),
-    user: Optional[User] = Depends(get_optional_user_from_token),
+    user: Optional[User] = Depends(get_optional_user),
 ):
     return await get_filtered_users_service(params, user)
 
