@@ -2,6 +2,7 @@ import time
 from typing import Dict
 from collections import defaultdict
 from fastapi import WebSocket, WebSocketDisconnect, HTTPException
+from jose import JWTError
 from tortoise.expressions import F
 from tortoise.transactions import in_transaction
 from app.records.redis_services import global_stats_service
@@ -14,14 +15,15 @@ from app.play.schemas import SessionStarted, ErrorResponse
 
 
 async def verify_websocket_token(token: str):
-    """WebSocket용 토큰 검증"""
     try:
         token_config = decode_token(token, expected_type="access")
         user = await User.get_or_none(id=token_config.id)
         if not user:
             raise HTTPException(status_code=401, detail="Invalid token")
         return user
-    except:
+    except HTTPException:
+        raise
+    except Exception:
         raise HTTPException(status_code=401, detail="Invalid token")
 
 
