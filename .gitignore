@@ -12,3 +12,4 @@ coverage
 *.sqlite3-shm
 *.sqlite3-wal
 storage/
+agent.md
