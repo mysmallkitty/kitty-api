@@ -7,6 +7,7 @@ from tortoise.expressions import Q
 from tortoise.transactions import in_transaction
 
 import settings
+from app.common.ratelimit import limiter, rate_limit_ip, rate_limit_user
 from app.records.models import Record
 from app.records.redis_services import ccu_service, ranking_service
 from app.records.schemas import UserRecordListResponse
@@ -30,7 +31,11 @@ router = APIRouter(
 )
 
 
-@router.post("/login", response_model=TokenResponse)
+@router.post(
+    "/login",
+    response_model=TokenResponse,
+    dependencies=[Depends(rate_limit_ip("login", 10, 60))],
+)
 async def login(form_data: OAuth2PasswordRequestForm = Depends()):
     try:
         user: User = await User.get(username=form_data.username)
@@ -50,9 +55,19 @@ async def login(form_data: OAuth2PasswordRequestForm = Depends()):
     )
 
 
-@router.post("/refresh", response_model=TokenResponse)
+@router.post(
+    "/refresh",
+    response_model=TokenResponse,
+    dependencies=[Depends(rate_limit_ip("refresh_ip", 30, 60))],
+)
 async def refresh_tokens(request: TokenRefreshRequest):
     token_config = decode_token(request.refresh_token, expected_type="refresh")
+    await limiter.enforce(
+        "refresh_user",
+        f"user:{token_config.id}",
+        limit=30,
+        window_seconds=60,
+    )
     access_token = create_access_token(token_config.id, scopes=token_config.scopes)
     refresh_token = create_refresh_token(token_config.id, scopes=token_config.scopes)
     return TokenResponse(
@@ -64,7 +79,12 @@ async def refresh_tokens(request: TokenRefreshRequest):
 
 
 # 회원가입
-@router.post("/signup", response_model=UserOut, status_code=201)
+@router.post(
+    "/signup",
+    response_model=UserOut,
+    status_code=201,
+    dependencies=[Depends(rate_limit_ip("signup", 5, 3600))],
+)
 async def signup(request: Request, user_data: UserRegisterSchema):
 
     await validate_username_unique(user_data.username)
@@ -87,7 +107,11 @@ async def get_user(user: User = Depends(get_current_user)):
 
 
 # 내 정보 수정
-@router.patch("/me", response_model=UserOut)
+@router.patch(
+    "/me",
+    response_model=UserOut,
+    dependencies=[Depends(rate_limit_user("user_update", 20, 60))],
+)
 async def update_user_profile(
     user_data: UserUpdateSchema, current_user: User = Depends(get_current_user)
 ):
@@ -155,7 +179,10 @@ async def get_online_users(limit: int = 20, offset: int = 0):
 
 
 # 친구 요청
-@router.post("/friends/request/{target_id}")
+@router.post(
+    "/friends/request/{target_id}",
+    dependencies=[Depends(rate_limit_user("friend_request", 10, 60))],
+)
 async def send_friend_request(
     target_id: int, current_user: User = Depends(get_current_user)
 ):
@@ -184,7 +211,10 @@ async def send_friend_request(
 
 
 # 친구 수락
-@router.post("/friends/accept/{request_id}")
+@router.post(
+    "/friends/accept/{request_id}",
+    dependencies=[Depends(rate_limit_user("friend_accept", 20, 60))],
+)
 async def accept_friend_request(
     request_id: int, current_user: User = Depends(get_current_user)
 ):
@@ -208,7 +238,10 @@ async def accept_friend_request(
 
 
 # 친구 거절
-@router.post("/friends/reject/{request_id}")
+@router.post(
+    "/friends/reject/{request_id}",
+    dependencies=[Depends(rate_limit_user("friend_reject", 20, 60))],
+)
 async def reject_friend_request(
     request_id: int, current_user: User = Depends(get_current_user)
 ):

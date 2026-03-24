@@ -13,6 +13,7 @@ from tortoise.transactions import in_transaction
 
 import app.maps.services as service
 import settings
+from app.common.ratelimit import rate_limit_user
 from app.maps.dependencies import get_valid_map, get_valid_map_with_creator
 from app.maps.models import Map
 from app.maps.schemas import (MapCreateSchema, MapDetailSchema,
@@ -63,7 +64,11 @@ async def get_maps(
     return await get_filtered_maps_service(params, user)
 
 
-@router.post("/", response_model=MapDetailSchema)
+@router.post(
+    "/",
+    response_model=MapDetailSchema,
+    dependencies=[Depends(rate_limit_user("map_create", 5, 60))],
+)
 async def create_map(
     title: str = Form(...),
     detail: Optional[str] = Form(""),
@@ -131,7 +136,11 @@ async def get_map_detail(
     return map_obj
 
 
-@router.put("/{map_id}", response_model=MapDetailSchema)
+@router.put(
+    "/{map_id}",
+    response_model=MapDetailSchema,
+    dependencies=[Depends(rate_limit_user("map_update_put", 10, 60))],
+)
 async def update_map_file(
     map_obj: Map = Depends(get_valid_map_with_creator),
     current_user: User = Depends(get_current_user),
@@ -172,7 +181,11 @@ async def update_map_file(
     return map_obj
 
 
-@router.patch("/{map_id}", response_model=MapDetailSchema)
+@router.patch(
+    "/{map_id}",
+    response_model=MapDetailSchema,
+    dependencies=[Depends(rate_limit_user("map_update_patch", 10, 60))],
+)
 async def update_map(
     map_data: MapUpdateSchema,
     current_user: User = Depends(get_current_user),

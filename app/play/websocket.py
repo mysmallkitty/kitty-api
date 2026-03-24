@@ -7,6 +7,7 @@ from jose import JWTError
 from tortoise.expressions import F
 from tortoise.transactions import in_transaction
 
+from app.common.ratelimit import get_client_ip_ws, limiter
 from app.maps.models import Map
 from app.play.manager import manager
 from app.play.schemas import ErrorResponse, SessionStarted
@@ -57,8 +58,18 @@ async def handle_session_end(session_id: str):
 async def websocket_game_handler(websocket: WebSocket, map_id: int, token: str):
     await websocket.accept()
 
+    client_ip = get_client_ip_ws(websocket)
+    ip_ok = await limiter.enforce_ws(
+        "ws_connect_ip",
+        f"ip:{client_ip}",
+        limit=20,
+        window_seconds=60,
+        websocket=websocket,
+    )
+    if not ip_ok:
+        return
     try:
-        # 토큰 검증
+        # ?�큰 검�?
         user = await verify_websocket_token(token)
     except HTTPException:
         await websocket.send_json(
@@ -67,19 +78,27 @@ async def websocket_game_handler(websocket: WebSocket, map_id: int, token: str):
         await websocket.close(code=1008)
         return
 
-    # 맵 존재 확인
+    user_ok = await limiter.enforce_ws(
+        "ws_connect_user",
+        f"user:{user.id}",
+        limit=10,
+        window_seconds=60,
+        websocket=websocket,
+    )
+    if not user_ok:
+        return
+    # �?존재 ?�인
     map_obj = await Map.get_or_none(id=map_id)
     if not map_obj:
         await websocket.send_json(ErrorResponse(message="Map not found").model_dump())
         await websocket.close(code=1008)
         return
-
-    # 세션 생성
+    # ?�션 ?�성
     session_id = f"{user.id}_{map_id}_{int(time.time() * 1000)}"
     await manager.connect(websocket, session_id, map_id, user.id)
 
     try:
-        # 맵 시작하면 attemtps 증가 (user, map)
+        # �??�작?�면 attemtps 증�? (user, map)
         async with in_transaction():
             stat, _ = await Stat.get_or_create(user_id=user.id, map_id=map_id)
             stat.attempts += 1
@@ -88,25 +107,31 @@ async def websocket_game_handler(websocket: WebSocket, map_id: int, token: str):
             await Map.filter(id=map_id).update(total_attempts=F("total_attempts") + 1)
             await User.filter(id=user.id).update(total_attempts=F("total_attempts") + 1)
 
-        # 시작 확인 전송
+        # ?�작 ?�인 ?�송
         await websocket.send_json(
             SessionStarted(session_id=session_id, map_id=map_id).model_dump()
         )
 
-        # 메시지 수신 루프
+        # 메시지 ?�신 루프
         while True:
             data = await websocket.receive_json()
             await manager.dispatch(websocket, session_id, data)
 
     except WebSocketDisconnect:
-        # 연결 종료 - 데스 카운트 DB 저장
+        # ?�결 종료 - ?�스 카운??DB ?�??
         await handle_session_end(session_id)
 
     except Exception as e:
-        # 예외 발생 시에도 세션 저장
+        # ?�외 발생 ?�에???�션 ?�??
         await handle_session_end(session_id)
         raise e
 
     finally:
-        # 세션 정리
+        # ?�션 ?�리
         await manager.disconnect(session_id)
+
+
+
+
+
+
