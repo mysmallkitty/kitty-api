@@ -4,8 +4,16 @@ from hashlib import sha256
 from typing import Optional
 from urllib.parse import quote
 
-from fastapi import (APIRouter, Depends, File, Form, Header, HTTPException,
-                     Request, UploadFile)
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    Header,
+    HTTPException,
+    Request,
+    UploadFile,
+)
 from fastapi.responses import FileResponse
 from tortoise.exceptions import IntegrityError
 from tortoise.expressions import F
@@ -16,14 +24,19 @@ import settings
 from app.common.ratelimit import rate_limit_user
 from app.maps.dependencies import get_valid_map, get_valid_map_with_creator
 from app.maps.models import Map
-from app.maps.schemas import (MapCreateSchema, MapDetailSchema,
-                              MapFilterSchema, MapLeaderboardSchema,
-                              MapListResponse, MapListSchema, MapUpdateSchema)
+from app.maps.schemas import (
+    MapCreateSchema,
+    MapDetailSchema,
+    MapFilterSchema,
+    MapLeaderboardSchema,
+    MapListResponse,
+    MapListSchema,
+    MapUpdateSchema,
+)
 from app.maps.services import get_filtered_maps_service
 from app.records.models import Record, Stat
 from app.user.models import User
-from app.user.service.token import (decode_token, get_current_user,
-                                    get_optional_user)
+from app.user.service.token import decode_token, get_current_user, get_optional_user
 
 router = APIRouter(
     prefix="/api/v1/maps",

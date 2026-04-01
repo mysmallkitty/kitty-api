@@ -7,8 +7,11 @@ from fastapi import APIRouter, Depends, Request
 from sse_starlette import EventSourceResponse
 
 from app.play.router import get_current_user
-from app.records.redis_services import (ccu_service, global_stats_service,
-                                        ranking_service)
+from app.records.redis_services import (
+    ccu_service,
+    global_stats_service,
+    ranking_service,
+)
 from app.records.schemas import UserLeaderboardSchema
 from app.user.models import User
 from app.user.service.token import get_optional_user

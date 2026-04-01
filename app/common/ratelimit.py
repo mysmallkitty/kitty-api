@@ -57,9 +57,7 @@ def _is_trusted_proxy(ip_str: str) -> bool:
     return False
 
 
-def _get_client_ip_from_headers(
-    client_ip: str, headers: dict[str, str]
-) -> str:
+def _get_client_ip_from_headers(client_ip: str, headers: dict[str, str]) -> str:
     if not getattr(settings, "TRUST_PROXY_HEADERS", False):
         return client_ip
     if not _is_trusted_proxy(client_ip):
@@ -178,4 +176,3 @@ def rate_limit_user_or_ip(name: str, limit: int, window_seconds: int):
         await limiter.enforce(name, identifier, limit, window_seconds)
 
     return dependency
-
