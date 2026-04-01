@@ -13,6 +13,7 @@ from app.maps.router import router as maps_router
 from app.play.router import router as play_router
 from app.records.redis_services import ccu_service, ranking_service
 from app.records.router import router as records_router
+from app.reports.router import router as reports_router
 from app.user.router import router as user_router
 
 FIX_RANK_FLAG = "--fix_rank"
@@ -28,6 +29,7 @@ ROUTERS = [
     user_router,
     maps_router,
     records_router,
+    reports_router,
     play_router,
 ]
 

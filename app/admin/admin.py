@@ -1,11 +1,19 @@
+from datetime import datetime, timezone
+
 from fastadmin import TortoiseModelAdmin, action, display, register
 from markupsafe import Markup
 
-from app.admin.inline import (MapInline, RecordInline, StatInline,
-                              UserRecordInline, UserStatInline)
+from app.admin.inline import (
+    MapInline,
+    RecordInline,
+    StatInline,
+    UserRecordInline,
+    UserStatInline,
+)
 from app.admin.mixins import RolePermissionMixin
 from app.maps.models import Map
 from app.records.models import Record, Stat
+from app.reports.models import Report, ReportStatus
 from app.user.models import Roles, User
 from utils import generate_svg_sprite
 
@@ -316,6 +324,88 @@ class StatAdmin(RolePermissionMixin, TortoiseModelAdmin):
         return m.title if m else None
 
     allowed_roles = [Roles.ADMIN.value, Roles.MOD.value]
+
+    async def has_add_permission(self, user_id=None):
+        return await self._has_role(user_id)
+
+    async def has_change_permission(self, user_id=None):
+        return await self._has_role(user_id)
+
+    async def has_delete_permission(self, user_id=None):
+        return await self._has_role(user_id)
+
+    async def has_export_permission(self, user_id=None):
+        return await self._has_role(user_id)
+
+
+@register(Report)
+class ReportAdmin(RolePermissionMixin, TortoiseModelAdmin):
+    list_display = (
+        "id",
+        "target_type",
+        "map_id",
+        "reported_user_name",
+        "reporter_name",
+        "reason",
+        "status",
+        "created_at",
+    )
+    list_display_links = ("id",)
+    list_filter = ("status", "target_type", "reason")
+    search_fields = ("reason", "detail")
+    ordering = ("-id",)
+    list_per_page = 20
+    actions_on_top = True
+    readonly_fields = ("id", "created_at", "updated_at", "chat_snapshot")
+
+    actions = ("mark_reviewing", "resolve_reports", "reject_reports")
+    allowed_roles = [Roles.ADMIN.value, Roles.MOD.value]
+
+    @display
+    async def reporter_name(self, obj):
+        user = await obj.reporter.first()
+        return user.username if user else None
+
+    @display
+    async def reported_user_name(self, obj):
+        user = await obj.reported_user.first()
+        return user.username if user else None
+
+    @action(description="Mark Reviewing")
+    async def mark_reviewing(self, *args, **kwargs):
+        ids = next((arg for arg in args if isinstance(arg, list)), None)
+        if ids:
+            await Report.filter(id__in=ids).update(
+                status=ReportStatus.REVIEWING.value,
+                resolved_by_id=None,
+                resolved_at=None,
+            )
+
+    @action(description="Resolve")
+    async def resolve_reports(self, *args, **kwargs):
+        ids = next((arg for arg in args if isinstance(arg, list)), None)
+        moderator_id = kwargs.get("user_id")
+        update_data = {
+            "status": ReportStatus.RESOLVED.value,
+            "resolved_at": datetime.now(timezone.utc),
+        }
+        if isinstance(moderator_id, int):
+            update_data["resolved_by_id"] = moderator_id
+        if ids:
+            await Report.filter(id__in=ids).update(**update_data)
+
+    @action(description="Reject")
+    async def reject_reports(self, *args, **kwargs):
+        ids = next((arg for arg in args if isinstance(arg, list)), None)
+        moderator_id = kwargs.get("user_id")
+        update_data = {
+            "status": ReportStatus.REJECTED.value,
+            "resolved_at": datetime.now(timezone.utc),
+        }
+        if isinstance(moderator_id, int):
+            update_data["resolved_by_id"] = moderator_id
+        if ids:
+            await Report.filter(id__in=ids).update(**update_data)
 
     async def has_add_permission(self, user_id=None):
         return await self._has_role(user_id)

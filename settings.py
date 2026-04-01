@@ -34,6 +34,7 @@ TORTOISE_ORM = {
                 "app.user.models",
                 "app.maps.models",
                 "app.records.models",
+                "app.reports.models",
             ],
             "default_connection": "default",
         },

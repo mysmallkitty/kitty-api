@@ -9,12 +9,19 @@ from tortoise.expressions import F
 from tortoise.transactions import in_transaction
 
 from app.maps.models import Map
-from app.play.schemas import (ChatBroadcast, ChatMessage, ClearAck,
-                              ClearMessage, DeathAck, DeathMessage,
-                              GhostPositionMessage, PositionMessage)
+from app.play.schemas import (
+    ChatBroadcast,
+    ChatMessage,
+    ClearAck,
+    ClearMessage,
+    DeathAck,
+    DeathMessage,
+    GhostPositionMessage,
+    PositionMessage,
+)
 from app.records.models import Record, Stat
 from app.records.pp.calculate_pp import calculate_pp
-from app.records.redis_services import ranking_service
+from app.records.redis_services import chat_buffer_service, ranking_service
 from app.records.services import clear_service, pp_service
 from app.user.models import User
 
@@ -159,6 +166,10 @@ async def handle_chat(websocket: WebSocket, session_id: str, data: dict):
     if text == "":
         return
     text = text[:200]
+    try:
+        await chat_buffer_service.push_message(session.map_id, session.user_id, text)
+    except Exception as exc:
+        logger.warning(f"Failed to push chat buffer: {exc}")
     broadcast = ChatBroadcast(user_id=session.user_id, text=text)
     await manager.broadcast(session_id, broadcast.model_dump())
 
