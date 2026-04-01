@@ -363,12 +363,16 @@ class ReportAdmin(RolePermissionMixin, TortoiseModelAdmin):
 
     @display
     async def reporter_name(self, obj):
-        user = await obj.reporter.first()
+        if not obj.reporter_id:
+            return None
+        user = await User.get_or_none(id=obj.reporter_id)
         return user.username if user else None
 
     @display
     async def reported_user_name(self, obj):
-        user = await obj.reported_user.first()
+        if not obj.reported_user_id:
+            return None
+        user = await User.get_or_none(id=obj.reported_user_id)
         return user.username if user else None
 
     @action(description="Mark Reviewing")
