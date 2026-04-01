@@ -11,16 +11,28 @@ from app.common.ratelimit import limiter, rate_limit_ip, rate_limit_user
 from app.records.models import Record
 from app.records.redis_services import ccu_service, ranking_service
 from app.records.schemas import UserRecordListResponse
-from app.user.models import (FriendRequest, FriendRequestStatus, Friendship,
-                             User)
+from app.user.models import FriendRequest, FriendRequestStatus, Friendship, User
 from app.user.schemas.token import TokenRefreshRequest, TokenResponse
-from app.user.schemas.user import (UserFilterSchema, UserListResponse, UserMe,
-                                   UserOut, UserRegisterSchema,
-                                   UserUpdateSchema)
-from app.user.service.auth import (get_client_country, update_user,
-                                   validate_username_unique)
-from app.user.service.token import (create_access_token, create_refresh_token,
-                                    decode_token, get_current_user, get_optional_user)
+from app.user.schemas.user import (
+    UserFilterSchema,
+    UserListResponse,
+    UserMe,
+    UserOut,
+    UserRegisterSchema,
+    UserUpdateSchema,
+)
+from app.user.service.auth import (
+    get_client_country,
+    update_user,
+    validate_username_unique,
+)
+from app.user.service.token import (
+    create_access_token,
+    create_refresh_token,
+    decode_token,
+    get_current_user,
+    get_optional_user,
+)
 from app.user.service.user import get_filtered_users_service
 from utils import TimeUtil, generate_svg_sprite
 

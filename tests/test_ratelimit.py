@@ -17,8 +17,10 @@ os.environ.setdefault("JWT_SECRET_KEY", "test-secret")
 # Stub app.user.models to avoid importing tortoise-orm in unit tests
 fake_user_models = types.ModuleType("app.user.models")
 
+
 class _User:
     pass
+
 
 fake_user_models.User = _User
 sys.modules.setdefault("app.user.models", fake_user_models)
@@ -26,11 +28,14 @@ sys.modules.setdefault("app.user.models", fake_user_models)
 # Stub app.user.service.token to avoid jose dependency in unit tests
 fake_token = types.ModuleType("app.user.service.token")
 
+
 async def _get_current_user():
     raise RuntimeError("stub")
 
+
 async def _get_optional_user():
     return None
+
 
 fake_token.get_current_user = _get_current_user
 fake_token.get_optional_user = _get_optional_user
@@ -61,7 +66,9 @@ class FakeLimiter:
     def __init__(self):
         self.calls = []
 
-    async def enforce(self, name: str, identifier: str, limit: int, window_seconds: int):
+    async def enforce(
+        self, name: str, identifier: str, limit: int, window_seconds: int
+    ):
         self.calls.append((name, identifier, limit, window_seconds))
 
 
@@ -69,7 +76,9 @@ class RateLimitTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         # Preserve globals we may patch
         self._orig_limiter = ratelimit.limiter
-        self._orig_trust_proxy = getattr(ratelimit.settings, "TRUST_PROXY_HEADERS", False)
+        self._orig_trust_proxy = getattr(
+            ratelimit.settings, "TRUST_PROXY_HEADERS", False
+        )
         self._orig_trusted_nets = ratelimit._TRUSTED_PROXY_NETS
 
     def tearDown(self):
@@ -90,7 +99,9 @@ class RateLimitTests(unittest.IsolatedAsyncioTestCase):
 
     def test_get_client_ip_untrusted_proxy_ignores_xff(self):
         ratelimit.settings.TRUST_PROXY_HEADERS = True
-        ratelimit._TRUSTED_PROXY_NETS = [ratelimit.ipaddress.ip_network("192.168.0.0/24")]
+        ratelimit._TRUSTED_PROXY_NETS = [
+            ratelimit.ipaddress.ip_network("192.168.0.0/24")
+        ]
         req = DummyRequest("10.0.0.1", {"x-forwarded-for": "1.2.3.4"})
         self.assertEqual(ratelimit.get_client_ip(req), "10.0.0.1")
 
@@ -141,7 +152,9 @@ class RateLimitTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ratelimit.HTTPException) as ctx:
             await limiter.enforce("login", "ip:1.2.3.4", limit=5, window_seconds=60)
 
-        self.assertEqual(ctx.exception.status_code, ratelimit.status.HTTP_429_TOO_MANY_REQUESTS)
+        self.assertEqual(
+            ctx.exception.status_code, ratelimit.status.HTTP_429_TOO_MANY_REQUESTS
+        )
         self.assertIn("Retry-After", ctx.exception.headers)
 
     async def test_enforce_ws_sends_error_and_closes(self):

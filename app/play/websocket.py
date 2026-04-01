@@ -69,7 +69,6 @@ async def websocket_game_handler(websocket: WebSocket, map_id: int, token: str):
     if not ip_ok:
         return
     try:
-        # ? í° ê²€ì¦?
         user = await verify_websocket_token(token)
     except HTTPException:
         await websocket.send_json(
@@ -87,18 +86,15 @@ async def websocket_game_handler(websocket: WebSocket, map_id: int, token: str):
     )
     if not user_ok:
         return
-    # ë§?ì¡´ì¬ ?•ì¸
     map_obj = await Map.get_or_none(id=map_id)
     if not map_obj:
         await websocket.send_json(ErrorResponse(message="Map not found").model_dump())
         await websocket.close(code=1008)
         return
-    # ?¸ì…˜ ?ì„±
     session_id = f"{user.id}_{map_id}_{int(time.time() * 1000)}"
     await manager.connect(websocket, session_id, map_id, user.id)
 
     try:
-        # ë§??œì‘?˜ë©´ attemtps ì¦ê? (user, map)
         async with in_transaction():
             stat, _ = await Stat.get_or_create(user_id=user.id, map_id=map_id)
             stat.attempts += 1
@@ -107,31 +103,20 @@ async def websocket_game_handler(websocket: WebSocket, map_id: int, token: str):
             await Map.filter(id=map_id).update(total_attempts=F("total_attempts") + 1)
             await User.filter(id=user.id).update(total_attempts=F("total_attempts") + 1)
 
-        # ?œì‘ ?•ì¸ ?„ì†¡
         await websocket.send_json(
             SessionStarted(session_id=session_id, map_id=map_id).model_dump()
         )
 
-        # ë©”ì‹œì§€ ?˜ì‹  ë£¨í”„
         while True:
             data = await websocket.receive_json()
             await manager.dispatch(websocket, session_id, data)
 
     except WebSocketDisconnect:
-        # ?°ê²° ì¢…ë£Œ - ?°ìŠ¤ ì¹´ìš´??DB ?€??
         await handle_session_end(session_id)
 
     except Exception as e:
-        # ?ˆì™¸ ë°œìƒ ?œì—???¸ì…˜ ?€??
         await handle_session_end(session_id)
         raise e
 
     finally:
-        # ?¸ì…˜ ?•ë¦¬
         await manager.disconnect(session_id)
-
-
-
-
-
-
