@@ -1,5 +1,6 @@
 ﻿import asyncio
 import datetime
+import json
 import time
 from typing import Union
 
@@ -155,3 +156,45 @@ class CCUService:
 
 
 ccu_service = CCUService(REDIS_URL)
+
+
+class ChatBufferService:
+    def __init__(self, redis_url: str):
+        self.redis = redis.from_url(redis_url, decode_responses=True)
+        self.limit = 200
+        self.ttl = 3600
+
+    @staticmethod
+    def _key(map_id: int) -> str:
+        return f"chat:map:{map_id}"
+
+    async def push_message(self, map_id: int, user_id: int, text: str):
+        key = self._key(map_id)
+        payload = json.dumps(
+            {
+                "ts": int(time.time() * 1000),
+                "user_id": user_id,
+                "text": text,
+            },
+            ensure_ascii=False,
+        )
+        async with self.redis.pipeline(transaction=False) as pipe:
+            pipe.lpush(key, payload)
+            pipe.ltrim(key, 0, self.limit - 1)
+            pipe.expire(key, self.ttl)
+            await pipe.execute()
+
+    async def get_messages(self, map_id: int, limit: int | None = None) -> list[dict]:
+        key = self._key(map_id)
+        size = self.limit if limit is None else max(1, min(int(limit), self.limit))
+        raw = await self.redis.lrange(key, 0, size - 1)
+        messages: list[dict] = []
+        for item in reversed(raw):
+            try:
+                messages.append(json.loads(item))
+            except Exception:
+                continue
+        return messages
+
+
+chat_buffer_service = ChatBufferService(REDIS_URL)
