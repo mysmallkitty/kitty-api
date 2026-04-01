@@ -51,3 +51,10 @@ class ReportOut(BaseModel):
     updated_at: datetime
 
     model_config = {"from_attributes": True}
+
+
+class ReportCreateResponse(BaseModel):
+    id: int
+    status: ReportStatus
+
+    model_config = {"from_attributes": True}

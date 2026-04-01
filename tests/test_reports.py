@@ -178,27 +178,6 @@ class ReportsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result.chat_snapshot[0]["text"], "abuse line 20")
         self.assertEqual(result.chat_snapshot[-1]["text"], "abuse line 119")
 
-    async def test_get_my_reports_applies_order_and_paging(self):
-        fake_result = [SimpleNamespace(id=3), SimpleNamespace(id=2)]
-        fake_query = _FakeQuery(result=fake_result)
-
-        with patch.object(reports_router.Report, "filter", return_value=fake_query):
-            result = await reports_router.get_my_reports(
-                limit=2,
-                offset=5,
-                current_user=SimpleNamespace(id=1),
-            )
-
-        self.assertEqual(result, fake_result)
-        self.assertEqual(
-            fake_query.calls,
-            [
-                ("order_by", ("-id",)),
-                ("offset", 5),
-                ("limit", 2),
-            ],
-        )
-
     async def test_handle_chat_pushes_buffer_and_broadcasts_trimmed_message(self):
         websocket = SimpleNamespace()
         session = SimpleNamespace(map_id=5, user_id=7)

@@ -1,10 +1,10 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.common.ratelimit import rate_limit_user
 from app.maps.models import Map
 from app.records.redis_services import chat_buffer_service
 from app.reports.models import Report, ReportStatus, ReportTargetType
-from app.reports.schemas import ReportCreateRequest, ReportOut
+from app.reports.schemas import ReportCreateRequest, ReportCreateResponse
 from app.user.models import User
 from app.user.service.token import get_current_user
 
@@ -61,7 +61,7 @@ async def _validate_duplicate_open_report(
 
 @router.post(
     "/",
-    response_model=ReportOut,
+    response_model=ReportCreateResponse,
     status_code=201,
     dependencies=[
         Depends(rate_limit_user("report_create_minute", 10, 60)),
@@ -115,19 +115,4 @@ async def create_report(
         detail=payload.detail,
         chat_snapshot=chat_snapshot if chat_snapshot is not None else None,
     )
-    return report
-
-
-@router.get("/me", response_model=list[ReportOut])
-async def get_my_reports(
-    limit: int = Query(20, gt=0, le=100),
-    offset: int = Query(0, ge=0),
-    current_user: User = Depends(get_current_user),
-):
-    reports = (
-        await Report.filter(reporter_id=current_user.id)
-        .order_by("-id")
-        .offset(offset)
-        .limit(limit)
-    )
-    return reports
+    return ReportCreateResponse.model_validate(report)

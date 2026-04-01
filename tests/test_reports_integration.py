@@ -264,32 +264,5 @@ class ReportsIntegrationTests(unittest.TestCase):
         self.assertEqual(second.status_code, 409, second.text)
         self.assertEqual(second.json()["detail"], "Duplicate open report exists")
 
-    def test_get_my_reports_returns_created_reports(self):
-        created_ids = []
-        for reason in ("spam", "abuse"):
-            response = self._run(
-                self._post(
-                    "/api/v1/reports/",
-                    json={
-                        "target_type": "map",
-                        "target_id": self.map_obj.id,
-                        "reason": reason,
-                        "detail": reason,
-                    },
-                )
-            )
-            self.assertEqual(response.status_code, 201, response.text)
-            report_id = response.json()["id"]
-            created_ids.append(report_id)
-            self._report_ids.append(report_id)
-
-        response = self._run(self._get("/api/v1/reports/me"))
-
-        self.assertEqual(response.status_code, 200, response.text)
-        body = response.json()
-        returned_ids = [item["id"] for item in body]
-        self.assertEqual(returned_ids[:2], list(reversed(created_ids)))
-
-
 if __name__ == "__main__":
     unittest.main()
